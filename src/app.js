@@ -18,10 +18,13 @@ const formatDate = (iso) => {
   if (isNaN(d)) return '';
   const now = new Date();
   if (now - d < 60000) return 'now';
+  const mins = Math.floor((now - d) / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
   const startOfDay = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
   const days = Math.floor((startOfDay(now) - startOfDay(d)) / 86400000);
-  if (days <= 0) return 'today';
-  if (days === 1) return 'yesterday';
+  if (days <= 1) return 'yesterday';
   if (days <= 30) return `${days} days`;
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
