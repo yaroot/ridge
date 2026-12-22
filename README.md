@@ -21,6 +21,9 @@ See [DEV.md](DEV.md) for implementation details.
   prompt; on success the button slot is replaced by `Subscribe`, which
   re-creates the feed from the cached `feed_url` + `category_id` to undo
   in one click. Selecting another feed dismisses the undo.
+- live unread counters: counters are re-polled every minute and when the
+  tab regains focus (Miniflux has no push API); the open entry list is
+  left untouched.
 - unread-only mode: `Shift+M` hides read feeds and entries (see the
   shortcut table below).
 

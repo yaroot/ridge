@@ -3,6 +3,7 @@ const ICON_KEY = 'ridge-icons';
 const FEEDS_WIDTH_KEY = 'ridge-feeds-width';
 const UNREAD_ONLY_KEY = 'ridge-unread-only';
 const API_BASE = '/v1';
+const COUNTER_REFRESH_MS = 60 * 1000;
 const ITEMS_LIMIT = 25;
 const MIN_FEEDS_WIDTH = 128;
 const MAX_FEEDS_WIDTH_RATIO = 0.6;
@@ -88,6 +89,11 @@ window.app = () => ({
   async init() {
     this.iconsById = loadJSON(ICON_KEY) || {};
     if (this.authed) await this.loadFeeds();
+    // Miniflux has no push API: poll counters, and refresh on tab return
+    setInterval(() => this.refreshCounters(), COUNTER_REFRESH_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') this.refreshCounters();
+    });
   },
 
   get activeFeed() {
@@ -200,6 +206,18 @@ window.app = () => ({
   async loadCounters() {
     const r = await this.apiGet('/feeds/counters');
     this.counts = r.unreads || {};
+  },
+
+  async refreshCounters() {
+    if (!this.authed || document.hidden) return;
+    try {
+      const r = await this.apiGet('/feeds/counters');
+      const unreads = r.unreads || {};
+      const known = new Set(this.feeds.map((f) => String(f.id)));
+      // a feed added elsewhere: reload the list (and its icons) too
+      if (Object.keys(unreads).some((id) => !known.has(id))) await this.loadFeeds();
+      else this.counts = unreads;
+    } catch { /* handled in apiCall */ }
   },
 
   async loadIcons() {
