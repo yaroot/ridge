@@ -41,9 +41,9 @@ browser hotkeys or the login form.
 | `k` | Open the previous entry. No-op if the first entry is already open or nothing is open. |
 | `Shift+A` | Mark the entire active feed as read (whole feed, same endpoint as the toolbar button). |
 | `Shift+K` | Mark every loaded entry above the open entry as read. No-op if nothing is open. |
-| `Shift+J` | Mark every loaded entry below the open entry as read (loaded entries only — entries not yet paged in stay unread). No-op if nothing is open. |
+| `Shift+J` | Mark every loaded entry below the open entry as read (entries not yet paged in stay unread). No-op if nothing is open. |
 | `Shift+G` | Fetch full content for the currently open entry (same as the `Fetch full content` button). No-op if nothing is open. |
-| `Shift+M` | Toggle unread-only mode: hide feeds with zero unread and entries that were already read when the list loaded (or when the mode was switched on). Entries you read *after* that stay visible, so the list doesn't collapse under you while reading; the active feed stays visible too. While active, an `unread only` pill shows next to `Sign out`; clicking it also turns the mode off. The setting persists in `localStorage`. |
+| `Shift+M` | Toggle unread-only mode: hide feeds with zero unread and reload the open feed with only its unread entries (filtered by Miniflux, so read entries are never paged through). Entries you read *after* that stay visible, so the list doesn't collapse under you while reading; the active feed stays visible too. While active, an `unread only` pill shows next to `Sign out`; clicking it also turns the mode off. |
 | `?` | Toggle the shortcut help overlay. `Esc` or a click on the backdrop also closes it. |
 
 Caveat: when focus is inside an article iframe (e.g. you selected text
@@ -55,9 +55,7 @@ doesn't fire — click outside the article first.
 The app is served as static files from the same origin as the Miniflux
 server, mounted at `/ui/` (e.g. `https://miniflux.example.org/ui/`). The
 Miniflux API is therefore reached via the relative path `/v1/`, which
-sidesteps CORS entirely.
-
-## Deploy
+sidesteps CORS entirely. No build step — updates are a file copy.
 
 1. Run `scripts/fetch-assets.sh` to download the vendored Alpine.js and
    modern-normalize files into `src/assets/` (versions are pinned at the
@@ -92,8 +90,6 @@ location / {
     proxy_pass http://localhost:8080;
 }
 ```
-
-No build step — updates are a file copy.
 
 ### Hosting on a different domain
 

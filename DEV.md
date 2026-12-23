@@ -12,7 +12,6 @@ bloated JS frameworks.
   `<iframe sandbox="allow-same-origin">` for isolation. The iframe is
   mounted imperatively (Alpine doesn't help with iframe content windows)
   and resized to its content height via a `ResizeObserver`.
-- no build tool, just vanilla html, js and css.
 - uses the Miniflux native API: https://miniflux.app/docs/api.html
 
 ## UI
@@ -36,7 +35,9 @@ Two-panel layout:
   Read rows are muted; click the dot to toggle status without expanding.
   Entries load 25 at a time; scrolling near the bottom of the panel
   fetches the next page (`?offset=` + `?limit=`) and appends until
-  `entries.length` reaches the feed's `total`.
+  the feed's `total` is reached. In unread-only mode the request adds
+  `?status=unread`, so Miniflux filters server-side and read entries are
+  never fetched.
 - **expanded entry**: only one entry can be open at a time (clicking a
   new one closes the previous). The open entry's summary pins to the top
   of the reader pane via `position: sticky` so it's always one click away
@@ -58,17 +59,23 @@ while it's open every other shortcut is suppressed and `Esc` closes it.
 entry as read — same bulk `PUT /v1/entries` + optimistic-revert pattern
 as `Mark all unread`, and same loaded-entries-only scope.
 
-`Shift+M` toggles `unreadOnly` (unread-only mode). Hiding keys off the
+`Shift+M` toggles `unreadOnly` (unread-only mode) and reloads the active
+feed under the new filter (`?status=unread` on, no status filter off).
+Hiding keys off the
 `wasRead` snapshot, not live status, so reading an entry in this mode
 never removes it from the list — only a reload / feed re-select / mode
-re-toggle re-evaluates. `j` / `k` navigate the
+re-toggle re-evaluates. Because the server's unread set shrinks as you
+read, `entriesOffset()` pages from the count of loaded entries that are
+still unread rather than `entries.length` (otherwise the next page would
+skip one entry per entry read); appended pages are deduped by id in case
+another client changed statuses meanwhile. `j` / `k` navigate the
 filtered `visibleEntries` list so they skip hidden rows;
 `Shift+K` / `Shift+J` still operate on all loaded entries (marking a
-read entry read is a no-op, so the scopes agree in practice). Because
-hiding read rows can leave the entry panel too short to ever fire the
-infinite-scroll handler, `fillEntryScroll()` keeps calling
-`loadMoreEntries` after each page (and on toggle / feed select) until
-the panel overflows or the feed is exhausted. While the mode is on, an
+read entry read is a no-op, so the scopes agree in practice). A short
+first page can leave the entry panel too short to ever fire the
+infinite-scroll handler, so `fillEntryScroll()` keeps calling
+`loadMoreEntries` after each page (and on feed select) until the panel
+overflows or the feed is exhausted. While the mode is on, an
 `unread only` pill sits next to `Sign out` in the feeds-panel header
 and clicking it turns the mode off.
 
@@ -88,12 +95,13 @@ A single Alpine store on `<body>`:
 | `iconsById` | `{iconId: data-url-payload}`; persisted via localStorage; drives the favicon `<img src>` |
 | `activeFeedId` | which feed's entries are loaded |
 | `entries` | array of entry objects (paginated, appended on scroll); rendered via `x-for` |
-| `entriesTotal` | server's reported total for the active feed; drives the `hasMoreEntries` getter for infinite scroll |
+| `entriesExhausted` | set when the last page reached the server's reported `total` (or came back empty); drives the `hasMoreEntries` getter for infinite scroll. True while a feed's first page is loading |
+| `entriesGen` | bumped on every `selectFeed` (feed switch or `Shift+M` reload); in-flight entry responses from an older generation are dropped |
 | `entriesLoading` | in-flight lock for `loadMoreEntries`, prevents double-fetch from rapid scroll events |
 | `expandedEntryId` | the single open entry, drives `:open` on each `<details>` |
 | `deletedFeed` | snapshot `{feed_url, title, category_id}` of a just-unsubscribed feed; non-null while a one-step undo is offered |
-| `helpVisible` | whether the `?` shortcut-help overlay is shown; suppresses all other shortcuts while true |
-| `unreadOnly` | unread-only mode (`Shift+M`); persisted to localStorage. The lists render from the `visibleFeeds` / `visibleEntries` getters. `visibleEntries` hides an entry only if its `wasRead` snapshot is true — `wasRead` is captured when a page of entries loads and re-captured for all loaded entries when the mode is switched on, so entries read *after* that (expand, dot-click, bulk marks) stay visible and the list doesn't collapse mid-reading. Unread entries and the expanded entry are always visible. `visibleFeeds` keeps the active feed and passes everything through while `counts` is still empty so the list doesn't blank out before the counters endpoint returns |
+| `helpVisible` | whether the `?` shortcut-help overlay is shown |
+| `unreadOnly` | unread-only mode (`Shift+M`, see above); persisted to localStorage. The lists render from the `visibleFeeds` / `visibleEntries` getters. `visibleEntries` hides entries whose `wasRead` snapshot (taken when the page loaded) is true; unread entries and the expanded entry are always visible. `visibleFeeds` keeps the active feed and passes everything through while `counts` is still empty so the list doesn't blank out before the counters endpoint returns |
 | `feedsWidth` | resizer width; written by `resizer().onEnd`, persisted to localStorage |
 
 Mutations are optimistic: status toggles, mark-all, and counter

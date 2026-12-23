@@ -85,7 +85,8 @@ window.app = () => ({
   iconsById: {},
   activeFeedId: null,
   entries: [],
-  entriesTotal: 0,
+  entriesExhausted: true,
+  entriesGen: 0, // bumped on every reload, to drop stale responses
   entriesLoading: false,
   expandedEntryId: null,
   deletedFeed: null,
@@ -133,10 +134,8 @@ window.app = () => ({
   toggleUnreadOnly() {
     this.unreadOnly = !this.unreadOnly;
     saveJSON(UNREAD_ONLY_KEY, this.unreadOnly);
-    if (this.unreadOnly) {
-      for (const e of this.entries) e.wasRead = e.status === 'read';
-      this.fillEntryScroll();
-    }
+    // the loaded set depends on the filter: reload under the new one
+    if (this.activeFeedId !== null) this.selectFeed(this.activeFeedId);
   },
 
   // with read entries hidden, a page can render too short to ever fire
@@ -252,7 +251,15 @@ window.app = () => ({
   },
 
   entriesUrl(id, offset) {
-    return `/feeds/${id}/entries?order=published_at&direction=desc&limit=${ITEMS_LIMIT}&offset=${offset}`;
+    const status = this.unreadOnly ? '&status=unread' : '';
+    return `/feeds/${id}/entries?order=published_at&direction=desc&limit=${ITEMS_LIMIT}&offset=${offset}${status}`;
+  },
+
+  // position in the server's result set: with status=unread, entries read
+  // since loading have dropped out of it, so don't count them
+  entriesOffset() {
+    if (!this.unreadOnly) return this.entries.length;
+    return this.entries.filter((e) => e.status === 'unread').length;
   },
 
   restoreFeedFromHash() {
@@ -266,13 +273,16 @@ window.app = () => ({
     this.activeFeedId = id;
     writeHashFeedId(id);
     this.entries = [];
-    this.entriesTotal = 0;
+    this.entriesExhausted = true; // until the first page arrives
     this.expandedEntryId = null;
     this.deletedFeed = null;
+    const gen = ++this.entriesGen;
     try {
       const r = await this.apiGet(this.entriesUrl(id, 0));
-      this.entries = (r.entries || []).map((e) => ({ ...e, fetching: false, wasRead: e.status === 'read' }));
-      this.entriesTotal = r.total || 0;
+      if (gen !== this.entriesGen) return; // reloaded meanwhile
+      const page = r.entries || [];
+      this.entries = page.map((e) => ({ ...e, fetching: false, wasRead: e.status === 'read' }));
+      this.entriesExhausted = page.length >= (r.total || 0);
       this.fillEntryScroll();
     } catch { /* handled in apiCall */ }
   },
@@ -292,7 +302,7 @@ window.app = () => ({
       delete this.counts[feed.id];
       writeHashFeedId(null);
       this.entries = [];
-      this.entriesTotal = 0;
+      this.entriesExhausted = true;
       this.expandedEntryId = null;
     } catch (err) {
       alert(`Unsubscribe failed: ${err.message}`);
@@ -320,19 +330,26 @@ window.app = () => ({
   },
 
   get hasMoreEntries() {
-    return this.entries.length < this.entriesTotal;
+    return !this.entriesExhausted;
   },
 
   async loadMoreEntries() {
     if (this.entriesLoading || !this.activeFeedId || !this.hasMoreEntries) return;
     this.entriesLoading = true;
+    const gen = this.entriesGen;
     let grew = false;
     try {
-      const r = await this.apiGet(this.entriesUrl(this.activeFeedId, this.entries.length));
-      const more = (r.entries || []).map((e) => ({ ...e, fetching: false, wasRead: e.status === 'read' }));
+      const offset = this.entriesOffset();
+      const r = await this.apiGet(this.entriesUrl(this.activeFeedId, offset));
+      if (gen !== this.entriesGen) return; // reloaded meanwhile
+      const page = r.entries || [];
+      const seen = new Set(this.entries.map((e) => e.id));
+      const more = page
+        .filter((e) => !seen.has(e.id))
+        .map((e) => ({ ...e, fetching: false, wasRead: e.status === 'read' }));
       grew = more.length > 0;
       this.entries = [...this.entries, ...more];
-      this.entriesTotal = r.total ?? this.entriesTotal;
+      this.entriesExhausted = page.length === 0 || offset + page.length >= (r.total || 0);
     } catch { /* handled in apiCall */ }
     finally {
       this.entriesLoading = false;
