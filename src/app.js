@@ -68,6 +68,15 @@ const authHeader = () => {
   return s ? `Basic ${s.auth}` : null;
 };
 
+const readHashFeedId = () => {
+  const m = location.hash.match(/^#feed=(\d+)$/);
+  return m ? Number(m[1]) : null;
+};
+// replaceState: switching feeds shouldn't pile up Back history
+const writeHashFeedId = (id) => {
+  history.replaceState(null, '', id ? `#feed=${id}` : location.pathname + location.search);
+};
+
 window.app = () => ({
   authed: !!loadJSON(SESSION_KEY),
   loginError: '',
@@ -88,7 +97,10 @@ window.app = () => ({
 
   async init() {
     this.iconsById = loadJSON(ICON_KEY) || {};
-    if (this.authed) await this.loadFeeds();
+    if (this.authed) {
+      await this.loadFeeds();
+      this.restoreFeedFromHash();
+    }
     // Miniflux has no push API: poll counters, and refresh on tab return
     setInterval(() => this.refreshCounters(), COUNTER_REFRESH_MS);
     document.addEventListener('visibilitychange', () => {
@@ -177,6 +189,7 @@ window.app = () => ({
       this.authed = true;
       form.reset();
       await this.loadFeeds();
+      this.restoreFeedFromHash();
     } catch (err) {
       this.loginError = err.message;
     }
@@ -191,6 +204,7 @@ window.app = () => ({
     this.iconsById = {};
     this.entries = [];
     this.activeFeedId = null;
+    writeHashFeedId(null);
   },
 
   signOut() { this.resetAll(); },
@@ -241,8 +255,16 @@ window.app = () => ({
     return `/feeds/${id}/entries?order=published_at&direction=desc&limit=${ITEMS_LIMIT}&offset=${offset}`;
   },
 
+  restoreFeedFromHash() {
+    const id = readHashFeedId();
+    if (id === null) return;
+    if (this.feeds.some((f) => f.id === id)) this.selectFeed(id);
+    else if (this.feeds.length) writeHashFeedId(null); // keep it if loading failed
+  },
+
   async selectFeed(id) {
     this.activeFeedId = id;
+    writeHashFeedId(id);
     this.entries = [];
     this.entriesTotal = 0;
     this.expandedEntryId = null;
@@ -268,6 +290,7 @@ window.app = () => ({
       };
       this.feeds = this.feeds.filter((f) => f.id !== feed.id);
       delete this.counts[feed.id];
+      writeHashFeedId(null);
       this.entries = [];
       this.entriesTotal = 0;
       this.expandedEntryId = null;
