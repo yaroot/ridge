@@ -37,7 +37,10 @@ const articleDoc = (html) => {
     'html{scrollbar-width:none}'
     + 'html::-webkit-scrollbar{display:none}'
     + `body{font-family:${serif};background:#f4ecd8;color:#3a2f1f;padding:1.5rem 2rem;line-height:1.75;margin:0}`
+    + 'body{overflow-wrap:anywhere}'
+    + '@media (max-width:720px){body{padding:1rem}}'
     + 'img,video{max-width:100%;height:auto}'
+    + 'table,iframe,embed{max-width:100%}'
     + 'a{color:#8b4513}'
     + 'pre{white-space:pre-wrap;word-wrap:break-word}';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>${css}</style></head><body>${html || ''}</body></html>`;
@@ -89,8 +92,10 @@ window.app = () => ({
   entriesGen: 0, // bumped on every reload, to drop stale responses
   entriesLoading: false,
   expandedEntryId: null,
-  deletedFeed: null,
   helpVisible: false,
+  // mobile feed drawer (CSS ignores it on wide screens); starts open when
+  // no feed is selected so a first visit lands on the feed list
+  drawerOpen: readHashFeedId() === null,
   unreadOnly: !!loadJSON(UNREAD_ONLY_KEY),
   feedsWidth: localStorage.getItem(FEEDS_WIDTH_KEY) || '16rem',
 
@@ -275,7 +280,6 @@ window.app = () => ({
     this.entries = [];
     this.entriesExhausted = true; // until the first page arrives
     this.expandedEntryId = null;
-    this.deletedFeed = null;
     const gen = ++this.entriesGen;
     try {
       const r = await this.apiGet(this.entriesUrl(id, 0));
@@ -285,48 +289,6 @@ window.app = () => ({
       this.entriesExhausted = page.length >= (r.total || 0);
       this.fillEntryScroll();
     } catch { /* handled in apiCall */ }
-  },
-
-  async unsubscribe() {
-    const feed = this.activeFeed;
-    if (!feed) return;
-    if (!confirm(`Unsubscribe from "${feed.title}"?`)) return;
-    try {
-      await this.apiCall(`/feeds/${feed.id}`, { method: 'DELETE' });
-      this.deletedFeed = {
-        feed_url: feed.feed_url,
-        title: feed.title,
-        category_id: feed.category && feed.category.id,
-      };
-      this.feeds = this.feeds.filter((f) => f.id !== feed.id);
-      delete this.counts[feed.id];
-      writeHashFeedId(null);
-      this.entries = [];
-      this.entriesExhausted = true;
-      this.expandedEntryId = null;
-    } catch (err) {
-      alert(`Unsubscribe failed: ${err.message}`);
-    }
-  },
-
-  async resubscribe() {
-    const dl = this.deletedFeed;
-    if (!dl) return;
-    try {
-      const res = await this.apiCall('/feeds', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ feed_url: dl.feed_url, category_id: dl.category_id }),
-      });
-      const { feed_id } = await res.json();
-      this.deletedFeed = null;
-      this.feeds = await this.apiGet('/feeds');
-      this.loadCounters().catch(() => {});
-      this.loadIcons().catch(() => {});
-      if (feed_id) await this.selectFeed(feed_id);
-    } catch (err) {
-      alert(`Resubscribe failed: ${err.message}`);
-    }
   },
 
   get hasMoreEntries() {
@@ -407,6 +369,10 @@ window.app = () => ({
         e.preventDefault();
         this.helpVisible = false;
       }
+      return;
+    }
+    if (e.key === 'Escape' && this.drawerOpen) {
+      this.drawerOpen = false;
       return;
     }
     const k = e.key.toLowerCase();

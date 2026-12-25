@@ -18,7 +18,7 @@ bloated JS frameworks.
 
 Two-panel layout:
 
-- **left panel**: feed list. The `Feeds` header and the `Sign out` button
+- **left panel**: feed list. The `Feeds` header and the `Sign out` button (a ⏻ power icon)
   stay pinned at the top while the list scrolls below. Each row is
   `favicon · title · unread count`; rows with zero unread are grayed out;
   the active feed gets a left accent stripe. The vertical divider between
@@ -26,11 +26,9 @@ Two-panel layout:
 - **right panel**: entry list. A toolbar at the top stays pinned and
   carries: feed name on the left, then `Mark all read` (whole feed, via
   Miniflux's `PUT /v1/feeds/{id}/mark-all-as-read`), `Mark all unread`
-  (loaded entries only — no equivalent server endpoint exists), and
-  `Unsubscribe` for the active feed. Once
-  unsubscribed, the same slot shows a `Subscribe` button that re-creates
-  the feed from the cached URL + category to revert the action; selecting
-  a different feed dismisses the undo. Below the toolbar, one row per
+  (loaded entries only — no equivalent server endpoint exists). There
+  is deliberately no unsubscribe button (too easy to hit by accident);
+  manage subscriptions in Miniflux itself. Below the toolbar, one row per
   entry showing `title · date · ● unread / ○ read` (date is `now` within a minute, `today`, `yesterday`, `N days` up to 30, then `YYYY-MM-DD`).
   Read rows are muted; click the dot to toggle status without expanding.
   Entries load 25 at a time; scrolling near the bottom of the panel
@@ -47,6 +45,18 @@ Two-panel layout:
   `/v1/entries/{id}/fetch-content?update_content=true` to scrape the
   original page; the iframe's `srcdoc` is updated in place.
 - expanding an unread row also marks it read (optimistic + counter sync).
+- **narrow screens** (`@media (max-width: 720px)`): the grid collapses to
+  one column and the resizer is hidden. The feed panel turns into a
+  fixed slide-out drawer (`.open` driven by `drawerOpen`) over a
+  backdrop. The entry toolbar is always shown so its `☰` button stays
+  reachable, and it reads `☰ · feed name · ⋯`. The feed actions sit in
+  `<div id="feed-actions" popover>`. On wide screens it is
+  `display: contents`, so the buttons render inline as before. On
+  narrow screens it is a native popover menu opened by `⋯`. Each
+  action button also carries `popovertargetaction="hide"` so the menu
+  closes after a tap. Light dismiss comes from the browser, with no
+  JS. The article iframe CSS has its own `max-width: 720px` query for
+  tighter padding.
 
 ## Keyboard shortcuts
 
@@ -75,9 +85,10 @@ read entry read is a no-op, so the scopes agree in practice). A short
 first page can leave the entry panel too short to ever fire the
 infinite-scroll handler, so `fillEntryScroll()` keeps calling
 `loadMoreEntries` after each page (and on feed select) until the panel
-overflows or the feed is exhausted. While the mode is on, an
-`unread only` pill sits next to `Sign out` in the feeds-panel header
-and clicking it turns the mode off.
+overflows or the feed is exhausted. A `−` / `+` button left of
+the `Sign out` (⏻) button in the feeds-panel header toggles the mode too (the only way
+on touch devices): `−` hides read items, and while the mode is on it
+turns into an accent `+` pill that shows them again.
 
 A future iteration can inject a forwarder into the iframe `srcdoc` to
 bubble keys back to the parent so shortcuts work while focus is inside
@@ -99,8 +110,8 @@ A single Alpine store on `<body>`:
 | `entriesGen` | bumped on every `selectFeed` (feed switch or `Shift+M` reload); in-flight entry responses from an older generation are dropped |
 | `entriesLoading` | in-flight lock for `loadMoreEntries`, prevents double-fetch from rapid scroll events |
 | `expandedEntryId` | the single open entry, drives `:open` on each `<details>` |
-| `deletedFeed` | snapshot `{feed_url, title, category_id}` of a just-unsubscribed feed; non-null while a one-step undo is offered |
 | `helpVisible` | whether the `?` shortcut-help overlay is shown |
+| `drawerOpen` | mobile feed drawer open; starts `true` when the URL has no `#feed=`, closed by picking a feed, the backdrop, or `Esc`. Has no effect on wide screens (CSS only reads it under the narrow breakpoint) |
 | `unreadOnly` | unread-only mode (`Shift+M`, see above); persisted to localStorage. The lists render from the `visibleFeeds` / `visibleEntries` getters. `visibleEntries` hides entries whose `wasRead` snapshot (taken when the page loaded) is true; unread entries and the expanded entry are always visible. `visibleFeeds` keeps the active feed and passes everything through while `counts` is still empty so the list doesn't blank out before the counters endpoint returns |
 | `feedsWidth` | resizer width; written by `resizer().onEnd`, persisted to localStorage |
 

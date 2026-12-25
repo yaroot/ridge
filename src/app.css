@@ -72,6 +72,7 @@ body {
   display: grid;
   grid-template-columns: var(--feeds-width, 16rem) 4px 1fr;
   height: 100vh;
+  height: 100dvh; /* mobile: exclude the collapsing address bar */
 }
 
 #feeds-panel {
@@ -154,26 +155,40 @@ body.resizing { cursor: col-resize; user-select: none; }
 #feed-list li.active .title { font-weight: 600; }
 #feed-list li.zero.active a { color: var(--accent); }
 #feed-list li.zero.active .favicon { opacity: 1; }
+/* off: muted like Sign out; on: accent pill to flag the active filter */
 #unread-only {
-  background: transparent;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  color: var(--accent);
-  cursor: pointer;
-  padding: 0.125rem 0.5rem;
-  font: inherit;
-  font-size: 0.6875rem;
-  white-space: nowrap;
-}
-#signout {
-  font-size: 0.75rem;
   background: transparent;
   border: 1px solid var(--border);
   color: var(--fg-muted);
   cursor: pointer;
-  padding: 0.125rem 0.5rem;
+  padding: 0;
+  min-width: 1.75rem;
+  height: 1.5rem;
   font: inherit;
+  line-height: 1;
+  text-align: center;
 }
+#unread-only.active {
+  border-color: var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+}
+/* icon-only, same box as #unread-only */
+#signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: 0;
+  min-width: 1.75rem;
+  height: 1.5rem;
+  font: inherit;
+  line-height: 1;
+}
+#signout:hover { color: var(--fg); border-color: var(--fg-muted); }
 
 #reader-panel {
   display: flex;
@@ -194,6 +209,9 @@ body.resizing { cursor: col-resize; user-select: none; }
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
+#entry-list-header.empty { display: none; }
+#drawer-toggle, #feed-actions-toggle, #drawer-backdrop { display: none; }
+#feed-actions { display: contents; } /* wide screens: plain inline buttons */
 #entry-list-header .feed-name {
   flex: 1 1 auto;
   margin: 0;
@@ -345,4 +363,75 @@ body.resizing { cursor: col-resize; user-select: none; }
   border: 1px solid var(--border);
   border-radius: 3px;
   padding: 0.0625rem 0.375rem;
+}
+
+/* Narrow screens: the feed list becomes a slide-out drawer and the feed
+   actions collapse into a ⋯ popover menu. */
+@media (max-width: 720px) {
+  #app { grid-template-columns: 1fr; }
+  #resizer { display: none; }
+
+  #feeds-panel {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(85vw, 20rem);
+    z-index: 6;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease-out;
+    box-shadow: 0 0 24px rgba(58, 47, 31, 0.3);
+  }
+  #feeds-panel.open { transform: none; }
+  #feed-list a { padding: 0.5rem 0.25rem; }
+
+  #drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    background: rgba(58, 47, 31, 0.4);
+  }
+
+  #entry-list-header,
+  #entry-list-header.empty {
+    display: flex;
+    padding: 0.5rem 0.75rem;
+  }
+  #entry-list-header #drawer-toggle,
+  #entry-list-header #feed-actions-toggle {
+    display: inline-block;
+    flex: 0 0 auto;
+    min-width: 2.5rem;
+    min-height: 2.25rem;
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+
+  #feed-actions {
+    display: revert; /* hand visibility back to the popover UA rules */
+    position: fixed;
+    inset: 3.25rem 0.5rem auto auto;
+    margin: 0;
+    padding: 0.25rem;
+    min-width: 12rem;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 24px rgba(58, 47, 31, 0.3);
+  }
+  #feed-actions:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  #entry-list-header #feed-actions button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    text-align: left;
+    font-size: 0.9375rem;
+    color: var(--fg);
+    border-color: transparent;
+  }
+
+  .entry-scroll { padding: 0.25rem 0.5rem 1rem; }
+  #entry-list .entry-title { white-space: normal; }
 }

@@ -26,20 +26,25 @@
   </section>
 
   <main id="app" x-show="authed" :style="`--feeds-width: ${feedsWidth}`">
-    <aside id="feeds-panel">
+    <aside id="feeds-panel" :class="{ open: drawerOpen }">
       <header>
         <h2>Feeds</h2>
-        <button id="unread-only" type="button" x-show="unreadOnly"
-                title="Read feeds and entries are hidden — click or press Shift+M to show them"
-                @click="toggleUnreadOnly()">unread only</button>
-        <button id="signout" type="button" @click="signOut()">Sign out</button>
+        <button id="unread-only" type="button" :class="{ active: unreadOnly }"
+                :aria-pressed="unreadOnly"
+                :aria-label="unreadOnly ? 'Show read' : 'Hide read'"
+                :title="unreadOnly
+                  ? 'Read feeds and entries are hidden — click or press Shift+M to show them'
+                  : 'Hide read feeds and entries (Shift+M)'"
+                @click="toggleUnreadOnly()"
+                x-text="unreadOnly ? '+' : '−'"></button>
+        <button id="signout" type="button" title="Sign out" aria-label="Sign out" @click="signOut()">&#x23FB;</button>
       </header>
       <div class="feeds-scroll">
       <ul id="feed-list">
         <template x-for="feed in visibleFeeds" :key="feed.id">
           <li :data-feed-id="feed.id"
               :class="{ zero: (counts[feed.id] || 0) === 0, active: feed.id === activeFeedId }">
-            <a href="#" @click.prevent="selectFeed(feed.id)">
+            <a href="#" @click.prevent="selectFeed(feed.id); drawerOpen = false">
               <template x-if="iconFor(feed)">
                 <img class="favicon" :src="'data:' + iconFor(feed)" alt="">
               </template>
@@ -63,13 +68,19 @@
          @mouseup.window="onEnd"
          :class="{ dragging }"></div>
 
+    <div id="drawer-backdrop" x-show="drawerOpen" @click="drawerOpen = false"></div>
+
     <section id="reader-panel">
-      <header id="entry-list-header" x-show="activeFeed || deletedFeed">
-        <h2 class="feed-name" x-text="activeFeed?.title || deletedFeed?.title"></h2>
-        <button x-show="activeFeed" type="button" @click="markAll('read')">Mark all read</button>
-        <button x-show="activeFeed" type="button" @click="markAll('unread')">Mark all unread</button>
-        <button x-show="activeFeed" type="button" @click="unsubscribe()">Unsubscribe</button>
-        <button x-show="deletedFeed" type="button" @click="resubscribe()">Subscribe</button>
+      <header id="entry-list-header" :class="{ empty: !activeFeed }">
+        <button id="drawer-toggle" type="button" aria-label="Show feeds" @click="drawerOpen = true">&#9776;</button>
+        <h2 class="feed-name" x-text="activeFeed?.title"></h2>
+        <!-- inline toolbar on wide screens, a ⋯ popover menu on narrow ones -->
+        <div id="feed-actions" popover>
+          <button x-show="activeFeed" type="button" popovertarget="feed-actions" popovertargetaction="hide" @click="markAll('read')">Mark all read</button>
+          <button x-show="activeFeed" type="button" popovertarget="feed-actions" popovertargetaction="hide" @click="markAll('unread')">Mark all unread</button>
+        </div>
+        <button id="feed-actions-toggle" type="button" popovertarget="feed-actions" aria-label="Feed actions"
+                x-show="activeFeed">&#8943;</button>
       </header>
       <div class="entry-scroll" @scroll="onEntryScroll($event.target)">
       <ul id="entry-list">

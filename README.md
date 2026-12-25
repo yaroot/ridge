@@ -17,17 +17,15 @@ See [DEV.md](DEV.md) for implementation details.
 - full-content fetch: per-entry button calls Miniflux's
   `fetch-content?update_content=true` endpoint and updates the iframe in
   place (also persists on the server side).
-- subscribe / unsubscribe: per-feed `Unsubscribe` button with a confirm
-  prompt; on success the button slot is replaced by `Subscribe`, which
-  re-creates the feed from the cached `feed_url` + `category_id` to undo
-  in one click. Selecting another feed dismisses the undo.
 - selected feed persists in the URL hash (`#feed=<id>`), so a reload
   reopens it.
 - live unread counters: counters are re-polled every minute and when the
   tab regains focus (Miniflux has no push API); the open entry list is
   left untouched.
-- unread-only mode: `Shift+M` hides read feeds and entries (see the
-  shortcut table below).
+- unread-only mode: the `−` button (or `Shift+M`) hides read
+  feeds and entries (see the shortcut table below).
+- phone layout: below 720px wide the feed list becomes a slide-out
+  drawer (`☰`), and the feed actions move into a `⋯` menu.
 
 ## Keyboard shortcuts
 
@@ -43,7 +41,7 @@ browser hotkeys or the login form.
 | `Shift+K` | Mark every loaded entry above the open entry as read. No-op if nothing is open. |
 | `Shift+J` | Mark every loaded entry below the open entry as read (entries not yet paged in stay unread). No-op if nothing is open. |
 | `Shift+G` | Fetch full content for the currently open entry (same as the `Fetch full content` button). No-op if nothing is open. |
-| `Shift+M` | Toggle unread-only mode: hide feeds with zero unread and reload the open feed with only its unread entries (filtered by Miniflux, so read entries are never paged through). Entries you read *after* that stay visible, so the list doesn't collapse under you while reading; the active feed stays visible too. While active, an `unread only` pill shows next to `Sign out`; clicking it also turns the mode off. |
+| `Shift+M` | Toggle unread-only mode: hide feeds with zero unread and reload the open feed with only its unread entries (filtered by Miniflux, so read entries are never paged through). Entries you read *after* that stay visible, so the list doesn't collapse under you while reading; the active feed stays visible too. The `−` button left of the sign-out (⏻) button toggles the same mode (handy on phones); while active it becomes an accent `+` pill that turns it off. |
 | `?` | Toggle the shortcut help overlay. `Esc` or a click on the backdrop also closes it. |
 
 Caveat: when focus is inside an article iframe (e.g. you selected text
