@@ -188,6 +188,7 @@ body.resizing { cursor: col-resize; user-select: none; }
   font: inherit;
   line-height: 1;
 }
+#signout svg { display: block; }
 #signout:hover { color: var(--fg); border-color: var(--fg-muted); }
 
 #reader-panel {
